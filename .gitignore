@@ -1,0 +1,8 @@
+venv/
+artifacts/
+logs/
+__pycache__/
+*.egg-info/
+.ipynb_checkpoints/
+.pytest_cache/
+models/**/README.md

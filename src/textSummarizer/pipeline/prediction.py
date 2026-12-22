@@ -1,25 +1,35 @@
+import torch
+from peft import PeftModel
+from tqdm import tqdm
+from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 from textSummarizer.config.configuration import ConfigurationManager
-from transformers import AutoTokenizer
-from transformers import pipeline
 
 
 class PredictionPipeline:
-    def __init__(self):
-        self.config = ConfigurationManager().get_model_evaluation_config()
+    """Loads Pegasus + the LoRA adapter once, then summarizes as many texts as needed."""
 
+    def __init__(self, config=None):
+        self.config = config or ConfigurationManager().get_model_evaluation_config()
+        self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.tokenizer = AutoTokenizer.from_pretrained(self.config.model_ckpt)
+        model = AutoModelForSeq2SeqLM.from_pretrained(self.config.model_ckpt)
+        model = PeftModel.from_pretrained(model, self.config.adapter_path).merge_and_unload()
+        self.model = model.to(self.device).eval()
 
-    
-    def predict(self,text):
-        tokenizer = AutoTokenizer.from_pretrained(self.config.tokenizer_path)
-        gen_kwargs = {"length_penalty": 0.8, "num_beams":8, "max_length": 128}
+    @torch.no_grad()
+    def summarize(self, texts, batch_size=4, progress=False):
+        # Batch texts of similar length together to avoid wasted padding.
+        order = sorted(range(len(texts)), key=lambda i: len(texts[i]))
+        summaries = [""] * len(texts)
+        for start in tqdm(range(0, len(order), batch_size), disable=not progress):
+            ids = order[start:start + batch_size]
+            inputs = self.tokenizer([texts[i] for i in ids], max_length=self.config.max_input_length,
+                                    truncation=True, padding=True, return_tensors="pt").to(self.device)
+            outputs = self.model.generate(**inputs, **self.config.generation)
+            decoded = self.tokenizer.batch_decode(outputs, skip_special_tokens=True)
+            for i, summary in zip(ids, decoded):
+                summaries[i] = summary.replace("<n>", " ").strip()  # Pegasus writes newlines as <n>
+        return summaries
 
-        pipe = pipeline("summarization", model=self.config.model_path,tokenizer=tokenizer)
-
-        print("Dialogue:")
-        print(text)
-
-        output = pipe(text, **gen_kwargs)[0]["summary_text"]
-        print("\nModel Summary:")
-        print(output)
-
-        return output
+    def predict(self, text):
+        return self.summarize([text])[0]

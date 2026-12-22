@@ -1,45 +1,34 @@
-from fastapi import FastAPI
+from functools import lru_cache
+
 import uvicorn
-import sys
-import os
-from fastapi.templating import Jinja2Templates
-from starlette.responses import RedirectResponse
-from fastapi.responses import Response
+from fastapi import FastAPI
+from fastapi.responses import RedirectResponse
+from pydantic import BaseModel, Field
+
 from textSummarizer.pipeline.prediction import PredictionPipeline
 
+app = FastAPI(title="Text Summarizer")
 
-text:str = "What is Text Summarization?"
 
-app = FastAPI()
+class SummaryRequest(BaseModel):
+    text: str = Field(..., min_length=1, example="Amanda: I baked cookies. Do you want some?\nJerry: Sure!")
 
-@app.get("/", tags=["authentication"])
-async def index():
+
+@lru_cache(maxsize=1)
+def get_pipeline():
+    """Load the model on the first request and keep it in memory."""
+    return PredictionPipeline()
+
+
+@app.get("/", include_in_schema=False)
+def index():
     return RedirectResponse(url="/docs")
 
 
-
-@app.get("/train")
-async def training():
-    try:
-        os.system("python main.py")
-        return Response("Training successful !!")
-
-    except Exception as e:
-        return Response(f"Error Occurred! {e}")
-    
-
-
-
 @app.post("/predict")
-async def predict_route(text):
-    try:
+def predict(request: SummaryRequest):
+    return {"summary": get_pipeline().predict(request.text)}
 
-        obj = PredictionPipeline()
-        text = obj.predict(text)
-        return text
-    except Exception as e:
-        raise e
-    
 
-if __name__=="__main__":
-    uvicorn.run(app, host="0.0.0.0", port=8080)
+if __name__ == "__main__":
+    uvicorn.run(app, host="127.0.0.1", port=8080)

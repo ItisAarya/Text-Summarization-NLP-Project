@@ -1,11 +1,38 @@
-TrainingArguments:
-  num_train_epochs: 1
-  warmup_steps: 500
-  per_device_train_batch_size: 1
-  weight_decay: 0.01
-  logging_steps: 10
-  evaluation_strategy: steps
-  eval_steps: 500
-  save_steps: 1e6
-  gradient_accumulation_steps: 16
+# Tuned for a GTX 1650 (4 GB). Everything runs in fp32: on this card fp16 was
+# slower and made some summaries come out empty.
+Tokenizer:
+  max_input_length: 512
+  max_target_length: 128
 
+LoRA:
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  target_modules: ["q_proj", "v_proj", "fc1", "fc2"]
+
+TrainingArguments:
+  num_train_epochs: 3
+  learning_rate: 0.0002
+  warmup_steps: 100
+  weight_decay: 0.01
+  per_device_train_batch_size: 4
+  per_device_eval_batch_size: 4
+  gradient_accumulation_steps: 4      # effective batch size 16
+  gradient_checkpointing: true
+  group_by_length: true               # less padding, faster epochs
+  logging_steps: 20
+  eval_strategy: steps
+  eval_steps: 460                     # about twice per epoch
+  save_strategy: steps
+  save_steps: 460
+  save_total_limit: 2
+  load_best_model_at_end: true
+  metric_for_best_model: eval_loss
+  greater_is_better: false
+  seed: 42
+
+Generation:
+  num_beams: 4
+  length_penalty: 1.2
+  min_length: 0       # the base model forces 32 tokens, too long for short chats
+  max_length: 64
