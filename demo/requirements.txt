@@ -1,0 +1,12 @@
+# Dependencies for the hosted demo only (CPU). Streamlit Community Cloud reads this file
+# because it sits next to demo/streamlit_app.py. The training pipeline uses ../requirements.txt.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.6.0+cpu
+transformers==4.44.2
+peft==0.13.2
+accelerate==1.14.0
+safetensors==0.8.0
+sentencepiece==0.2.2
+protobuf==7.35.1
+PyYAML
+streamlit==1.66.1

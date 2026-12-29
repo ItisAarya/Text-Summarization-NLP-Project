@@ -1,8 +1,43 @@
-# Text Summarization with Pegasus
+# Chat summarization with Pegasus + LoRA, trained on a 4 GB laptop GPU
 
-Summarizes chat conversations in one or two sentences. It fine-tunes Google's
-[Pegasus](https://huggingface.co/google/pegasus-cnn_dailymail) on the SAMSum dialogue
-dataset, and the whole thing trains on a laptop GTX 1650 with 4 GB of memory.
+[![Live demo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://pegasus-chat-summarizer.streamlit.app)
+[![tests](https://github.com/ItisAarya/Text-Summarization-NLP-Project/actions/workflows/tests.yaml/badge.svg)](https://github.com/ItisAarya/Text-Summarization-NLP-Project/actions/workflows/tests.yaml)
+![Python 3.11](https://img.shields.io/badge/python-3.11-blue)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
+Summarizes a chat conversation in one or two sentences. Google's
+[Pegasus](https://huggingface.co/google/pegasus-cnn_dailymail) (570M parameters) is fine-tuned
+on the SAMSum dialogue dataset with LoRA, on a GTX 1650 laptop GPU with 4 GB of memory.
+
+**[Try it in the browser](https://pegasus-chat-summarizer.streamlit.app)**: paste a chat, get a summary in a few seconds on CPU.
+
+## Main findings
+
+- **Fine-tuning 1.4% of the weights lifts ROUGE-1 from 0.319 to 0.513** (+61%) on all 819
+  SAMSum test dialogues. ROUGE-2 goes from 0.098 to 0.265.
+- **It fits on a 4 GB GPU** with LoRA, gradient checkpointing and length-grouped batches:
+  3 epochs take 2.6 hours, and the adapter is a 33 MB file.
+- **fp16 was the wrong choice on this card**: slower than fp32, and it made some summaries
+  come out empty. Everything here runs in fp32; the CPU demo runs in bf16 with identical
+  summaries on the examples tested.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/rouge_dark.png">
+  <img alt="Bar chart: ROUGE-1, ROUGE-2 and ROUGE-L for base Pegasus (0.319, 0.098, 0.245) and the LoRA fine-tuned model (0.513, 0.265, 0.422)" src="docs/img/rouge_light.png">
+</picture>
+
+## Example
+
+```text
+Priya: Are we still on for hiking on Saturday?
+Rohan: Yes! But the forecast says rain in the morning.
+Priya: Ugh. Shall we start at noon instead?
+Rohan: Works for me. I'll pick you up at 11:30.
+Priya: Perfect, I'll pack sandwiches.
+```
+
+**Summary:** Priya and Rohan are going hiking on Saturday, but the forecast says rain in the
+morning. Rohan will pick Priya up at 11:30. Priya will pack sandwiches.
 
 ## Results
 
@@ -58,6 +93,19 @@ Stages: `ingest`, `validate`, `transform`, `train`, `evaluate`. Model and traini
 are in `params.yaml`, paths are in `config/config.yaml`.
 
 Run the tests with `pip install pytest` and `pytest`.
+
+The chart above is drawn by `python docs/make_figure.py`.
+
+## Run the demo locally
+
+```bash
+pip install -r demo/requirements.txt
+streamlit run demo/streamlit_app.py
+```
+
+The demo runs on CPU in bfloat16 and uses about 1.6 GB of RAM. It streams the base weights in
+one tensor at a time instead of loading the whole fp32 checkpoint, which keeps it under the
+2.7 GB limit of Streamlit Community Cloud and cuts loading from about 100 s to 5 s.
 
 ## Limitations
 
